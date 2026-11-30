@@ -15,6 +15,7 @@
  */
 #define LOG_TAG "android.hardware.thermal-service.linaro-generic"
 
+#include <algorithm>
 #include <cmath>
 #include <set>
 
@@ -237,6 +238,63 @@ ndk::ScopedAStatus Thermal::unregisterThermalChangedCallback(const std::shared_p
 	m_callbacks.erase(it);
 
 	return ndk::ScopedAStatus::ok();
+}
+
+// -----------------------------------------------------------------------------
+// Methods from ::android.hardware.thermal V2 and V3 follow.
+// -----------------------------------------------------------------------------
+
+/**
+ * Register an ICoolingDeviceChangedCallback. Cooling device state changes
+ * aren't reported yet (cdevUpdate only logs them), so callbacks are kept but
+ * not called, as in AOSP's example implementation.
+ */
+ndk::ScopedAStatus Thermal::registerCoolingDeviceChangedCallbackWithType(const std::shared_ptr<ICoolingDeviceChangedCallback>& in_callback, CoolingType in_type)
+{
+	std::lock_guard<std::mutex> cbLock(m_cdev_callback_mutex);
+
+	if (in_callback == nullptr)
+		return ndk::ScopedAStatus::fromExceptionCodeWithMessage(EX_ILLEGAL_ARGUMENT, "Invalid nullptr callback");
+
+	if (std::any_of(m_cdev_callbacks.begin(), m_cdev_callbacks.end(),
+			[&](const std::shared_ptr<ICoolingDeviceChangedCallback>& c) {
+				return interfacesEqual(c, in_callback);
+			}))
+		return ndk::ScopedAStatus::fromExceptionCodeWithMessage(EX_ILLEGAL_ARGUMENT, "Callback already registered");
+
+	m_cdev_callbacks.push_back(in_callback);
+
+	LOG(DEBUG) << "A cooling device callback has been registered to ThermalHAL:" << toString(in_type);
+
+	return ndk::ScopedAStatus::ok();
+}
+
+ndk::ScopedAStatus Thermal::unregisterCoolingDeviceChangedCallback(const std::shared_ptr<ICoolingDeviceChangedCallback>& in_callback)
+{
+	std::lock_guard<std::mutex> cbLock(m_cdev_callback_mutex);
+
+	if (in_callback == nullptr)
+		return ndk::ScopedAStatus::fromExceptionCodeWithMessage(EX_ILLEGAL_ARGUMENT, "Invalid nullptr callback");
+
+	auto it = std::remove_if(m_cdev_callbacks.begin(), m_cdev_callbacks.end(),
+				 [&](const std::shared_ptr<ICoolingDeviceChangedCallback>& c) {
+					 return interfacesEqual(c, in_callback);
+				 });
+
+	if (it == m_cdev_callbacks.end())
+		return ndk::ScopedAStatus::fromExceptionCodeWithMessage(EX_ILLEGAL_ARGUMENT, "Callback wasn't registered");
+
+	m_cdev_callbacks.erase(it, m_cdev_callbacks.end());
+
+	return ndk::ScopedAStatus::ok();
+}
+
+/**
+ * Skin temperature forecasting needs a model of the device; there is none.
+ */
+ndk::ScopedAStatus Thermal::forecastSkinTemperature(__attribute__((unused)) int32_t in_forecastSeconds, __attribute__((unused)) float* _aidl_return)
+{
+	return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
 }
 
 /**
