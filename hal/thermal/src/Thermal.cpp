@@ -53,8 +53,15 @@ ndk::ScopedAStatus Thermal::getTemperatures(std::vector<Temperature>* temperatur
 	for (auto &p : m_config.m_temperature) {
 		int temperature = getThermalZonetemp(p.name);
 
-		if (temperature != INT_MAX)
+		if (temperature != INT_MAX) {
 			p.value = temperature / 1000.0;
+			/*
+			 * The severity is otherwise only updated when the kernel
+			 * reports a trip crossing, so without a trip at each
+			 * threshold it stays NONE whatever the temperature.
+			 */
+			p.throttlingStatus = throttlingSeverity(p.name, p.value);
+		}
 	}
 
 	*temperatures = m_config.m_temperature;
