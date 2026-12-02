@@ -97,9 +97,7 @@ ndk::ScopedAStatus Thermal::getTemperaturesWithType(TemperatureType in_type, std
  */
 ndk::ScopedAStatus Thermal::getCoolingDevices(std::vector<CoolingDevice>* coolingDevices)
 {
-	if (m_config.m_cooling_device.empty())
-		return ndk::ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC, strerror(-ENODEV));
-
+	/* No cooling device is a valid answer: an empty list, not an error */
 	*coolingDevices = m_config.m_cooling_device;
 
 	return ndk::ScopedAStatus::ok();
@@ -107,9 +105,6 @@ ndk::ScopedAStatus Thermal::getCoolingDevices(std::vector<CoolingDevice>* coolin
 
 ndk::ScopedAStatus Thermal::getCoolingDevicesWithType(CoolingType in_type, std::vector<CoolingDevice>* coolingDevices)
 {
-	if (m_config.m_cooling_device.empty())
-		return ndk::ScopedAStatus::fromExceptionCodeWithMessage(EX_SERVICE_SPECIFIC, strerror(-ENODEV));
-
 	for (auto &p : m_config.m_cooling_device)
 		if (p.type == in_type)
 			coolingDevices->push_back(p);
